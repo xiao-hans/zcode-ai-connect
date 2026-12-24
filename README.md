@@ -1,22 +1,24 @@
-# zcode-ai-connect
+<h1 align="center">ZCode AI Connect</h1>
 
-把四款国产 AI IDE 桌面 App 的模型——**Trae CN**、**WorkBuddy**、**Qoder CN**、**千问办公(QwenWork)**——以本地 OpenAI 兼容端点的形式接入 **ZCode**、**pi**、**hermes**(以及任何 OpenAI 客户端)。复用各桌面 App 已有的登录,零 API key、零按量计费。
+<p align="center">将已授权的桌面 AI 服务接入常用编码客户端。</p>
 
-```
-                 ┌─ ZCode(插件 + SessionStart 自动拉起)
-                 │
-127.0.0.1:39272 ◀┤  zcode-trae-connect      ──▶ Trae CN      (llm_utils_chat 通道)
-127.0.0.1:39271 ◀┼─ zcode-workbuddy-connect ──▶ WorkBuddy     (透传网关)
-127.0.0.1:39270 ◀┤  zcode-qoder-connect     ──▶ Qoder CN     (COSY+WAF 协议)
-127.0.0.1:39269 ◀┤  zcode-qwenwork-connect  ──▶ 千问办公       (COSY WASM 签名)
-                 │
-                 ├─ Codex(--profile connect-*:经 codex-responses-bridge :39268)
-                 ├─ Claude Code(claude-connect.cmd:同桥 /v1/messages)
-                 ├─ pi(pi-connect-services 启动扩展 + models.json 供应商)
-                 └─ hermes(hermes-connect-services:on_session_start hook + config.yaml)
-```
+<p align="center">Windows · Node.js · 本地兼容网关</p>
 
-## 前置条件
+---
+
+## 项目介绍
+
+ZCode AI Connect 提供 Trae CN、WorkBuddy、Qoder CN 和千问办公四个独立的模型连接器，通过本机环回服务接入 ZCode、Pi、Hermes、Codex、Claude Code 等客户端。服务与账户权限以实际配置及上游为准。
+
+## 核心功能
+
+- 四个独立本地连接器，按需运行，无需一同安装。
+- 支持客户端启动时按需拉起服务，也可手动启动。
+- OpenAI 兼容请求入口，以及面向 Responses 和 Messages 的协议桥接。
+- 流式响应、工具调用、异常结束诊断与有界续跑。
+- 配置、启动与移除命令集中管理；请仅使用自己或已获授权的账号。
+
+## 快速开始
 
 - Windows + [Node.js](https://nodejs.org) 18+(四个工具均为纯 Node,零依赖);
 - 对应桌面 App 已安装并**登录过一次**:Trae CN / WorkBuddy / Qoder CN / 千问办公(凭据只读复用,见各插件 README);
@@ -28,7 +30,7 @@
 npm i zcode-trae-connect zcode-workbuddy-connect zcode-qoder-connect zcode-qwenwork-connect
 ```
 
-## 一、启动方式(核心设计)
+## 启动服务
 
 服务**不注册开机自启**。打开 ZCode / pi / hermes **任一应用**时自动拉起:
 
@@ -38,7 +40,7 @@ npm i zcode-trae-connect zcode-workbuddy-connect zcode-qoder-connect zcode-qwenw
 
 手动兜底:`node <插件>/bin/cli.mjs serve --port <端口>`。
 
-## 二、接入 ZCode
+## 接入 ZCode
 
 `%USERPROFILE%\.zcode\cli\config.json` 的 `plugins.dirs` 加入三个插件目录(按你的 clone 路径调整):
 
@@ -72,7 +74,7 @@ node <插件>/bin/cli.mjs setup      # 仅 trae / workbuddy 需要;qoder / qwenw
 npm i -g zcode-trae-connect zcode-workbuddy-connect zcode-qoder-connect zcode-qwenwork-connect
 ```
 
-## 三、接入 pi
+## 接入 Pi
 
 ```sh
 # 1. 安装启动扩展(打开 pi 自动拉起端点;git clone 安装或 npm 包二选一)
@@ -87,7 +89,7 @@ node D:/path/to/zcode-ai-connect/sync-pi-models.mjs
 
 千问办公在 pi 侧走姊妹扩展 [pi-provider-qwenwork](https://github.com/xiao-hans/pi-provider-qwenwork)(随机端口、进程内密钥),与本套件的 39269 端点互不冲突——二者读同一份桌面登录态,服务进程独立。
 
-## 四、接入 hermes
+## 接入 Hermes
 
 [hermes-connect-services](hermes-connect-services/) 用一次命令完成全部件事:写 provider、写模型能力、写懒启动 hook。
 
@@ -102,7 +104,7 @@ node hermes-connect-services/bin/sync-hermes-config.mjs --install-hooks
 
 完整文档与排障(hooks 确认、回环被代理劫持、思考档位)见 [hermes-connect-services/README.md](hermes-connect-services/README.md)。
 
-## 五、接入 Codex
+## 接入 Codex
 
 Codex 0.142+ 只讲 Responses API(官方已硬移除 `wire_api = "chat"`),四个端点只讲 chat completions,中间由 [codex-responses-bridge](scripts/codex-responses-bridge.mjs)(127.0.0.1:39268,零依赖单文件)双向翻译。桥直读各端点 `endpoint.json` 的 port+token(30 秒缓存),token 轮换自愈,无需配置密钥。
 
@@ -133,7 +135,7 @@ profile 是独立文件 `~/.codex/connect-*.config.toml`(0.142+ 起从 config.to
 
 回归测试:`node scripts/test-codex-bridge.mjs`(桥协议冒烟,需桥在跑)· `node scripts/test-codex-wiring.mjs`(四端点直连冒烟,需端点在跑)。
 
-## 六、接入 Claude Code
+## 接入 Claude Code
 
 Claude Code 讲 Anthropic Messages 协议,同一个桥同样翻译:`POST /v1/messages` 与 `/v1/messages/count_tokens`(127.0.0.1:39268)。接入零写入——包装器 [claude-connect.cmd](scripts/claude-connect.cmd) 用 `--settings` 会话级配置覆盖,**不读不改** `~/.claude` 的登录态与 settings.json(settings.json `env` 里的 `ANTHROPIC_BASE_URL` 优先级高于 shell 环境变量,shell 传参压不过它,必须走 `--settings` 这一层):
 
@@ -154,7 +156,7 @@ scripts/claude-connect.cmd -p "…"   # 参数与 claude 完全一致(-p / 交�
 
 回归测试:`node scripts/test-claude-bridge.mjs`(Anthropic 协议冒烟:文本/工具/多轮 tool_result/非流式/count_tokens)。
 
-### 复盘:「明明只用了 4.6%,为什么报 Context limit reached」
+### 上下文长度与排错
 
 一个真实场景:会话里 `acp_status` 显示计费输入仅 46,428(4.6%),模型窗口明明是 1M,Claude 却反复弹 "Context limit reached"。四个因素叠加,缺一不炸:
 
@@ -176,7 +178,7 @@ call C:\Users\HANXIAO\bin\claude.cmd %*
 
 `bin\claude.cmd` 直调原生 exe(`node_modules\@anthropic-ai\claude-code\bin\claude.exe`)防递归,原启动器备份 `.orig-npm`。注意 npm 更新 claude-code 会重建该启动器,影子失效需重写;把 `C:\Users\HANXIAO\bin` 放进 PATH 末位不够——`C:\nvm4w\nodejs` 在系统 PATH 里,顺序永远压过用户 PATH。
 
-## 七、各家速览
+## 连接器信息
 
 | | WorkBuddy | Trae CN | Qoder CN | 千问办公 |
 |---|---|---|---|---|
@@ -190,7 +192,7 @@ call C:\Users\HANXIAO\bin\claude.cmd %*
 
 各插件的完整文档(排障、命令、协议细节):[zcode-trae-connect](zcode-trae-connect/) · [zcode-workbuddy-connect](zcode-workbuddy-connect/) · [zcode-qoder-connect](zcode-qoder-connect/) · [zcode-qwenwork-connect](zcode-qwenwork-connect/)
 
-### 已知问题:trae 通道的 DeepSeek-V4.1-Flash 在长工具链上收手
+### 已知通道限制
 
 同一个模型名,走不同通道的"空收尾"(宣布下一步却零工具调用、直接结束回合)频率差 3~4 倍。
 全量 transcript 统计(2026-11-01,含 3800+ 工具轮):
@@ -208,7 +210,7 @@ call C:\Users\HANXIAO\bin\claude.cmd %*
 **结论:长任务优先 `wb/deepseek-v4.1-flash` 或其它主力档;`trae` 的 flash 档留给短问短答。**
 `/model` 选择器里该条目已带 ⚠ 标注。
 
-## 八、长回合为什么不会「突然不动」
+## 流式响应与异常处理
 
 四个端点的流收尾是同一套规则,任何一个都不允许把「异常」说成「正常结束」:
 
@@ -234,7 +236,7 @@ call C:\Users\HANXIAO\bin\claude.cmd %*
 
 回归测试:`node tests/test-stream-guard.mjs` · `node tests/test-stream-guard-qoder.mjs`
 
-## 九、「只说不做」的自动续跑
+## 自动续跑机制
 
 模型常见的一种收尾是**宣布了下一步却直接停住**:
 
@@ -307,7 +309,7 @@ node hermes-connect-services/bin/patch-hermes-stall-gate.mjs   # --check / --rev
 
 回归测试:`node tests/test-stall-detector.mjs`、`node tests/test-detector-parity.mjs`、`node hermes-connect-services/tests/test-stall-gate.mjs`
 
-## 目录
+## 项目结构
 
 ```
 zcode-ai-connect/
@@ -323,7 +325,7 @@ zcode-ai-connect/
 └── tests/                    # 检测器回归 + JS↔Python 一致性(test-detector-parity.mjs)
 ```
 
-## 免责与致谢
+## 使用边界与许可
 
 - 三款桌面 App 的接口均为非公开协议,来自社区逆向,随时可能变动;本项目仅限个人学习使用,请遵守各 App 的服务条款。
 - 协议实现源自社区项目(MIT):Trae 通道源自 [dsh-trae-connect](https://github.com/marsma-101/dsh-trae-connect) 与 Trae2api-cn 的协议文档;WorkBuddy 源自 [dsh-connect-workbuddy](https://github.com/dingminhua/dsh-connect-workbuddy);Qoder 源自 [dsh-qoder-connect](https://github.com/masknull/dsh-qoder-connect);千问办公推理链 vendored 自 [pi-provider-qwenwork](https://github.com/xiao-hans/pi-provider-qwenwork)(lineage: gaoqiaoliangjie666/dsh-qwen-connect,WASM 提取自官方 `@qoder-ai/qoder-agent-sdk`)。
